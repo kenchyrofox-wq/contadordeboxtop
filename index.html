@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contador de Caixa Profissional</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--main-blue:#0056b3;--light-blue:#e6f0ff;--bg:#f5f9ff;--accent:#2d9bf0;--checked-bg:#4CAF50;--card-radius:12px}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:#0b2340;padding:16px}
+h1{text-align:center;color:var(--main-blue);margin-bottom:10px}
+.panel{background:var(--light-blue);padding:12px;border-radius:var(--card-radius);margin-bottom:12px}
+input,button,select{padding:10px;font-size:15px;border-radius:8px;border:1px solid #dfeaf7}
+button{background:var(--main-blue);color:white;border:none;cursor:pointer;font-weight:600}
+button:hover{background:#004099}
+button.ghost{background:transparent;color:var(--main-blue);border:1px solid rgba(0,86,179,0.12)}
+.numbers{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:5px;margin-top:10px}
+.number{padding:10px;text-align:center;background:#cce0ff;border-radius:5px;cursor:pointer;user-select:none;font-weight:700}
+.number.checked{background:var(--checked-bg);color:white;text-decoration:line-through}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.clients-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{background:white;padding:8px 10px;border-radius:999px;border:1px solid #e6f2ff;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Contador de Caixa Profissional</h1>
+<div class="panel">
+<input type="text" id="clientName" placeholder="Nome do cliente">
+<input type="number" id="boxCount" placeholder="Quantidade de caixas (1-500)" min="1" max="500">
+<button id="btnCreate">Gerar</button>
+<button id="btnSaveClient" class="ghost">Salvar Cliente</button>
+<button id="btnClear" class="ghost">Limpar</button>
+<div class="clients-list" id="clients"></div>
+</div>
+<div class="panel" id="statePanel" style="display:none;">
+<div class="controls">
+<button id="btnPrev" class="ghost">Voltar</button>
+<button id="btnNext">Próximo</button>
+<button id="btnReset" class="ghost">Reiniciar</button>
+<button id="btnExport" class="ghost">Exportar CSV</button>
+<button id="btnDelete" class="ghost">Apagar Cliente</button>
+</div>
+<div id="clientDisplay" style="font-weight:700;margin-top:8px"></div>
+<div class="numbers" id="numbersContainer"></div>
+</div>
+<script>
+const STORAGE_KEY='contador_caixa_prof_v1';
+let clients=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+let current=null;
+const el={
+clientName:document.getElementById('clientName'),
+boxCount:document.getElementById('boxCount'),
+btnCreate:document.getElementById('btnCreate'),
+btnSaveClient:document.getElementById('btnSaveClient'),
+btnClear:document.getElementById('btnClear'),
+clientsDiv:document.getElementById('clients'),
+statePanel:document.getElementById('statePanel'),
+clientDisplay:document.getElementById('clientDisplay'),
+numbersContainer:document.getElementById('numbersContainer'),
+btnNext:document.getElementById('btnNext'),
+btnPrev:document.getElementById('btnPrev'),
+btnReset:document.getElementById('btnReset'),
+btnExport:document.getElementById('btnExport'),
+btnDelete:document.getElementById('btnDelete')
+};
+function renderClients(){
+el.clientsDiv.innerHTML='';
+const names=Object.keys(clients);
+if(names.length===0){el.clientsDiv.innerHTML='<div class="small">Nenhum cliente salvo</div>';return;}
+names.forEach(n=>{
+const chip=document.createElement('div');chip.className='chip';chip.textContent=n;
+chip.onclick=()=>loadClient(n);el.clientsDiv.appendChild(chip);
+});
+}
+function loadClient(name){
+const c=clients[name];if(!c)return alert('Cliente não encontrado');
+current=JSON.parse(JSON.stringify(c));el.clientDisplay.innerText=`${current.name} — ${current.count} caixas`;
+el.statePanel.style.display='block';renderNumbers();
+}
+function renderNumbers(){
+const container=el.numbersContainer;container.innerHTML='';
+for(let i=1;i<=current.count;i++){
+const d=document.createElement('div');d.className='number';d.innerText=i;
+if(current.checked&&current.checked[i])d.classList.add('checked');
+d.onclick=()=>{
+current.checked=current.checked||{};current.checked[i]=!current.checked[i];
+d.classList.toggle('checked');clients[current.name]=current;localStorage.setItem(STORAGE_KEY,JSON.stringify(clients));
+};
+container.appendChild(d);
+}
+}
+el.btnCreate.onclick=()=>{
+const name=el.clientName.value.trim();const count=parseInt(el.boxCount.value,10);
+if(!name||!count||count<1||count>500){alert('Preencha nome e quantidade válida (1-500)');return;}
+current={name,count,checked:{}};clients[name]=current;localStorage.setItem(STORAGE_KEY,JSON.stringify(clients));renderClients();loadClient(name);
+};
+el.btnSaveClient.onclick=()=>{
+const name=el.clientName.value.trim();const count=parseInt(el.boxCount.value,10);
+if(!name||!count||count<1||count>500){alert('Preencha dados válidos');return;}
+if(clients[name]){alert('Cliente já existe');return;}
+clients[name]={name,count,checked:{}};localStorage.setItem(STORAGE_KEY,JSON.stringify(clients));renderClients();
+};
+el.btnClear.onclick=()=>{el.clientName.value='';el.boxCount.value='';};
+el.btnNext.onclick=()=>{if(!current)return;for(let i=1;i<=current.count;i++){if(!current.checked[i]){current.checked[i]=true;clients[current.name]=current;localStorage.setItem(STORAGE_KEY,JSON.stringify(clients));renderNumbers();return;}}alert('Todos os números estão marcados.');};
+el.btnPrev.onclick=()=>{if(!current)return;for(let i=current.count;i>=1;i--){if(current.checked[i]){current.checked[i]=false;clients[current.name]=current;localStorage.setItem(STORAGE_KEY,JSON.stringify(clients));renderNumbers();return;}}alert('Nenhum número marcado para desmarcar.');};
+el.btnReset.onclick=()=>{if(!current)return;if(!confirm('Reiniciar todas as marcações?'))return;current.checked={};clients[current.name]=current;localStorage.setItem(STORAGE_KEY,JSON.stringify(clients));renderNumbers();};
+el.btnExport.onclick=()=>{if(!current)return;const rows=[['number','checked']];for(let i=1;i<=current.count;i++){rows.push([i,current.checked&&current.checked[i]?'1':'0']);}const csv=rows.map(r=>r.join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`${current.name.replace(/\s+/g,'_')}_caixas.csv`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);};
+el.btnDelete.onclick=()=>{if(!current)return;if(!confirm('Apagar cliente e dados?'))return;delete clients[current.name];localStorage.setItem(STORAGE_KEY,JSON.stringify(clients));current=null;el.statePanel.style.display='none';renderClients();};
+renderClients();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script>
+</body>
+</html>
